@@ -53,7 +53,10 @@ enum
 	/* LS_CLOCK only: the clock carries the clocker's verdict (see
 	 * link_serial.h), and the verdict is that the peer's byte was taken. */
 	LS_FLAG_VERDICT = 4,
-	LS_FLAG_TOOK = 8
+	LS_FLAG_TOOK = 8,
+	/* The serial port is off (SC bit 7 clear): the machine holds the line
+	 * low, and a clocker reads 0x00 from it. */
+	LS_FLAG_OFF = 16
 };
 
 #define LS_NUMBER_MASK 0xFFFFFFu
@@ -72,6 +75,7 @@ LinkSerial::LinkSerial()
 	, clockSeen_(false)
 	, peerSb_(0xFF)
 	, peerArmed_(false)
+	, peerOff_(false)
 	, lastSb_(0)
 	, lastFlags_(0)
 	, published_(false)
@@ -211,6 +215,10 @@ void LinkSerial::publish(unsigned char sb, unsigned char sc)
 	 * that is what LS_CLOCK carries. */
 	if ((sc & 0x80) && !busy_)
 		flags |= LS_FLAG_ARMED;
+	/* Off only when the port is: in a transfer (busy_, which publishes with
+	 * SC 0) the machine drives the line itself. */
+	if (!(sc & 0x80) && !busy_)
+		flags |= LS_FLAG_OFF;
 
 	out = (flags & LS_FLAG_ARMED) ? sb : 0xFF;
 
@@ -257,6 +265,7 @@ void LinkSerial::apply(const Pending &msg)
 	case LS_STATE:
 		peerSb_ = msg.sb;
 		peerArmed_ = (msg.flags & LS_FLAG_ARMED) != 0;
+		peerOff_ = (msg.flags & LS_FLAG_OFF) != 0;
 		break;
 	case LS_CLOCK:
 		clocked(msg.tick);
@@ -354,6 +363,7 @@ void LinkSerial::membership()
 	 * with the count the change left. */
 	peerSb_ = 0xFF;
 	peerArmed_ = false;
+	peerOff_ = false;
 	published_ = false;
 	clockReady_ = false;
 	pendingCount_ = 0;
@@ -423,7 +433,8 @@ void LinkSerial::saveState(LinkStateOut &out) const
 	out.u64(lastClock_);
 	out.u8(clockSeen_);
 	out.u8(peerSb_);
-	out.u8(peerArmed_);
+	/* OFF rides in the ARMED byte's bit 1: the record keeps its size. */
+	out.u8((peerArmed_ ? 1 : 0) | (peerOff_ ? 2 : 0));
 	out.u8(lastSb_);
 	out.u8(lastFlags_);
 	out.u8(published_);
@@ -461,7 +472,11 @@ void LinkSerial::loadState(LinkStateIn &in)
 	lastClock_ = in.u64();
 	clockSeen_ = in.u8() != 0;
 	peerSb_ = in.u8();
-	peerArmed_ = in.u8() != 0;
+	{
+		unsigned char peer = in.u8();
+		peerArmed_ = (peer & 1) != 0;
+		peerOff_ = (peer & 2) != 0;
+	}
 	lastSb_ = in.u8();
 	lastFlags_ = in.u8();
 	published_ = in.u8() != 0;
@@ -495,6 +510,7 @@ void LinkSerial::forget()
 	reset();
 	peerSb_ = 0xFF;
 	peerArmed_ = false;
+	peerOff_ = false;
 	clockReady_ = false;
 	clockVerdict_ = false;
 	pendingCount_ = 0;
@@ -581,7 +597,7 @@ unsigned char LinkSerial::send(unsigned char data, bool fastCgb)
 	 * rather than deciding for itself a horizon later. A byte taken is
 	 * consumed: the peer says it is armed again once it re-arms. */
 	bool took = peerArmed_;
-	unsigned char taken = took ? peerSb_ : 0xFF;
+	unsigned char taken = took ? peerSb_ : (peerOff_ ? 0x00 : 0xFF);
 	unsigned char flags = LS_FLAG_VERDICT | (took ? LS_FLAG_TOOK : 0)
 		| (fastCgb ? LS_FLAG_FAST : 0);
 
@@ -611,8 +627,8 @@ unsigned char LinkSerial::send(unsigned char data, bool fastCgb)
 	published_ = false;
 	publish(0xFF, 0);
 
-	/* What the other end had in its register. An unarmed peer reads back as the
-	 * 0xFF of an open line, which is what a Game Boy clocking a cable with
-	 * nothing listening on it gets, and what the game is written to expect. */
+	/* What the other end had in its register. An unarmed peer reads back as
+	 * 0x00 with its port off (its line held low) and as 0xFF while it clocks a
+	 * transfer of its own; no peer at all is the 0xFF of an open line. */
 	return taken;
 }

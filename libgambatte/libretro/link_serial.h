@@ -47,7 +47,7 @@
  *
  * ONE VERDICT PER TRANSFER. Whether a transfer took place is decided once, by
  * the clocking end, out of the last state it heard: the peer was armed and its
- * byte was taken, or it was not and the clocker read 0xFF. That verdict rides
+ * byte was taken, or it was not and the clocker read 0x00 or 0xFF (below). That verdict rides
  * in LS_CLOCK's spare bytes with a count of the transfers that took place, and
  * the peer follows it at the clock's stamp instead of asking whether it is
  * armed itself. Asked separately, the two ends answer from moments a horizon
@@ -56,8 +56,14 @@
  *
  *    byte 3 bit 2  VERDICT, the clock carries one
  *    byte 3 bit 3  TOOK, the clocker counted the peer as armed
- *    byte 4        the byte taken from the peer (0xFF if none)
+ *    byte 4        the byte taken from the peer (0x00/0xFF if none)
  *    bytes 5-7     transfers that took place, little-endian, 24 bits
+ *
+ * A peer that is there but not armed still drives the line: a Game Boy whose
+ * serial port is off (SC bit 7 clear) holds it low and gives 0x00, one in a
+ * transfer of its own gives 0xFF, and only a missing peer is an open line,
+ * 0xFF. LS_STATE says OFF in byte 3 bit 4; a driver that never sends it reads
+ * as 0xFF.
  *
  * A clock without a verdict, from a driver that sends none, is still taken if
  * the machine is armed within a transfer's length of its stamp. A count out of
@@ -169,6 +175,7 @@ class LinkSerial : public gambatte::SerialIO, public LinkPortBase
 		 * this machine's clock has reached. */
 		unsigned char peerSb_;
 		bool peerArmed_;
+		bool peerOff_;     /* its serial port is off: it gives 0 bits */
 
 		/* What this machine last told the bus, so a game polling its own serial
 		 * registers in a loop does not flood the wire with identical states. */
