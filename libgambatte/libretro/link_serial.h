@@ -45,6 +45,24 @@
  * interrupt fires -- each end decides for itself out of what it already knows,
  * exactly as the hardware does.
  *
+ * ONE VERDICT PER TRANSFER. Whether a transfer took place is decided once, by
+ * the clocking end, out of the last state it heard: the peer was armed and its
+ * byte was taken, or it was not and the clocker read 0xFF. That verdict rides
+ * in LS_CLOCK's spare bytes with a count of the transfers that took place, and
+ * the peer follows it at the clock's stamp instead of asking whether it is
+ * armed itself. Asked separately, the two ends answer from moments a horizon
+ * apart and can disagree, which leaves one machine a byte ahead for good. The
+ * layout is the one mGBA Link's and SameBoy Link's "gb-sio" drivers use:
+ *
+ *    byte 3 bit 2  VERDICT, the clock carries one
+ *    byte 3 bit 3  TOOK, the clocker counted the peer as armed
+ *    byte 4        the byte taken from the peer (0xFF if none)
+ *    bytes 5-7     transfers that took place, little-endian, 24 bits
+ *
+ * A clock without a verdict, from a driver that sends none, is still taken if
+ * the machine is armed within a transfer's length of its stamp. A count out of
+ * step is logged as "Link cable: desync at transfer N".
+ *
  * WHAT DOES NOT. The four-player adapter, the Super Game Boy's link and the
  * Game Boy Printer are not carried: gambatte emulates none of them, and a bus
  * that quietly joined three Game Boys would produce transfers no real cable
@@ -101,6 +119,7 @@ class LinkSerial : public gambatte::SerialIO, public LinkPortBase
 			unsigned char type;
 			unsigned char sb;
 			unsigned char flags;
+			uint32_t number;
 		};
 
 		enum { PENDING_MAX = 16 };
@@ -113,7 +132,10 @@ class LinkSerial : public gambatte::SerialIO, public LinkPortBase
 		uint64_t transferTicks(bool fastCgb) const;
 		void clocked(uint64_t tick);
 		bool inUse() const;
-		void wire(uint64_t tick, unsigned char type, unsigned char sb, unsigned char flags);
+		void wire(uint64_t tick, unsigned char type, unsigned char sb, unsigned char flags,
+		          unsigned char taken, uint32_t number);
+		void followVerdict(const Pending &msg);
+		void desync(uint32_t number) const;
 
 		/* Whether the machine was in double speed at the last reading of its
 		 * cycle counter. */
@@ -166,6 +188,17 @@ class LinkSerial : public gambatte::SerialIO, public LinkPortBase
 		uint64_t clockAt_;
 		unsigned char clockSb_;
 		bool clockFast_;
+
+		/* Whether that clock came with a verdict. With one, clockReady_ is
+		 * set only if the clocker took this machine's byte, and the transfer
+		 * starts at the stamp whatever the machine thinks of it then. */
+		bool clockVerdict_;
+
+		/* Transfers that took place on this cable, as the last verdict sent
+		 * or followed counted them, and whether there has been one since the
+		 * cable last changed. */
+		uint32_t transferNumber_;
+		bool numberSynced_;
 
 		Pending pending_[PENDING_MAX];
 		unsigned pendingCount_;
