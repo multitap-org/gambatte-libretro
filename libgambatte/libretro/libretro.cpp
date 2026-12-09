@@ -2790,7 +2790,10 @@ static void check_variables(bool startup)
    check_frame_blend_variable();
 
 #ifdef HAVE_NETWORK
-   gb_serialMode = SERIAL_NONE;
+   /* Multitap: no Game Link Mode option (libretro_core_options.h), so the
+    * cable is always attached, whatever a frontend kept of the option. */
+   gb_serialMode = SERIAL_LINK_CABLE;
+#if 0
    var.key       = "gambatte_gb_link_mode";
    var.value     = NULL;
    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
@@ -2802,6 +2805,7 @@ static void check_variables(bool startup)
       else if (!strcmp(var.value, "Link Cable"))
          gb_serialMode = SERIAL_LINK_CABLE;
    }
+#endif
 
    /* On a frontend that cannot host a cable, Link Cable behaves as Not
     * Connected, as the option says, rather than keeping the game from

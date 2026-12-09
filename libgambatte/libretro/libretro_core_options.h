@@ -50,11 +50,13 @@ extern "C" {
  *   frontend language definition */
 
 struct retro_core_option_v2_category option_cats_us[] = {
+#if 0 /* Multitap: no Game Link options, see below */
    {
       "gb_link",
       "Game Link",
       "Change Game Link (multiplayer) settings."
    },
+#endif
    { NULL, NULL, NULL },
 };
 
@@ -834,7 +836,11 @@ struct retro_core_option_v2_definition option_defs_us[] = {
       },
       "10"
    },
-#ifdef HAVE_NETWORK
+#if 0
+   /* Multitap: the Game Link options are left out. The link cable is
+    * always attached and the frontend decides what it is cabled to (with
+    * no link interface it stays empty, as Not Connected); the network
+    * modes are not offered. */
    {
       "gambatte_show_gb_link_settings",
       "Show Game Link Settings",
