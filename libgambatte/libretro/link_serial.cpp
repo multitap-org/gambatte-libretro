@@ -241,9 +241,9 @@ void LinkSerial::queue(const Pending &msg)
 {
 	if (pendingCount_ >= PENDING_MAX)
 	{
-		/* Nothing sane fills this: a peer publishes on change, and it cannot change
-		 * more than a handful of times inside one horizon, because it can never be
-		 * more than one ahead of this machine.
+		/* Nothing sane fills this: a peer publishes on change and can run at most
+		 * this machine's horizon ahead, and PENDING_MAX holds what it can send in
+		 * the longest one at the fastest clock.
 		 *
 		 * So this drops the message and says so, rather than making room by acting
 		 * on an older one early. Acting early would change what the guest reads at a

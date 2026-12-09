@@ -128,7 +128,11 @@ class LinkSerial : public gambatte::SerialIO, public LinkPortBase
 			uint32_t number;
 		};
 
-		enum { PENDING_MAX = 16 };
+		/* A peer may run as far ahead of this machine as this machine's
+		 * horizon, the idle one (2048) included, and a peer clocking fast
+		 * transfers sends a clock and a few states every 128 ticks: up to
+		 * about 64 messages wait here. The count is saved as a u8. */
+		enum { PENDING_MAX = 128 };
 
 		void publish(unsigned char sb, unsigned char sc);
 		void queue(const Pending &msg);
