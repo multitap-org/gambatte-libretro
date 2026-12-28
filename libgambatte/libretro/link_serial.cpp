@@ -89,6 +89,7 @@ LinkSerial::LinkSerial()
 	, transferNumber_(0)
 	, numberSynced_(false)
 	, pendingCount_(0)
+	, wanted_(0)
 {
 	memset(pending_, 0, sizeof(pending_));
 }
@@ -585,6 +586,8 @@ bool LinkSerial::check(unsigned char out, unsigned char &in, bool &fastCgb)
 
 unsigned char LinkSerial::send(unsigned char data, bool fastCgb)
 {
+	if (inChunk() && peers() < 2 && handle() && wanted_)
+		wanted_();   /* the game clocks a byte and nobody is on the cable */
 	if (!inChunk() || peers() < 2)
 		return 0xFF;
 

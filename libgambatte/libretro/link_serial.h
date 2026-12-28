@@ -99,6 +99,9 @@ class LinkSerial : public gambatte::SerialIO, public LinkPortBase
 		/* SerialIO. */
 		virtual bool check(unsigned char out, unsigned char &in, bool &fastCgb);
 		virtual unsigned char send(unsigned char data, bool fastCgb);
+		/* Called when the game clocks a byte with nobody on the cable
+		 * (libretro.cpp: Multitap's EXT_LINK_WANTED). */
+		void setWanted(void (*wanted)()) { wanted_ = wanted; }
 		virtual void tick(unsigned long cc, bool doubleSpeed,
 		                  unsigned char sb, unsigned char sc);
 
@@ -213,6 +216,9 @@ class LinkSerial : public gambatte::SerialIO, public LinkPortBase
 
 		Pending pending_[PENDING_MAX];
 		unsigned pendingCount_;
+
+		/* setWanted's (0: none). */
+		void (*wanted_)();
 };
 
 #endif

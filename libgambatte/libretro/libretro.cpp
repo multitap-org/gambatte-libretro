@@ -53,6 +53,18 @@ static retro_input_poll_t input_poll_cb;
 static retro_input_state_t input_state_cb;
 static retro_audio_sample_batch_t audio_batch_cb;
 static retro_environment_t environ_cb;
+
+#ifdef HAVE_NETWORK
+/* Multitap's RETRO_ENVIRONMENT_EXT_LINK_WANTED (libretro_extensions.h in
+ * Multitap's host-libretro; PRIVATE, so other frontends answer false): the
+ * game clocked a byte on the cable and no peer is on it. The frontend may
+ * offer to plug more consoles in. */
+#define RETRO_ENVIRONMENT_EXT_LINK_WANTED (RETRO_ENVIRONMENT_PRIVATE | 0x4D08)
+static void link_wanted()
+{
+   environ_cb(RETRO_ENVIRONMENT_EXT_LINK_WANTED, (void*)"gb-sio");
+}
+#endif
 static gambatte::video_pixel_t* video_buf;
 #ifdef HAVE_NETWORK
 /* While linked the PPU draws into video_buf_draw, and a finished frame
@@ -1824,6 +1836,7 @@ void retro_init(void)
       link.ports             = link_port_ptrs;
       given = environ_cb(RETRO_ENVIRONMENT_GET_LINK_INTERFACE, &link) ? &link : NULL;
       gb_link_serial.setInterface(given, 0);
+      gb_link_serial.setWanted(link_wanted);
       gb_link_infrared.setInterface(given, 1);
       link_ports.setInterface(given);
       link_ports.add(&gb_link_serial);
