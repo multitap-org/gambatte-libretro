@@ -1772,7 +1772,7 @@ static std::string gb_NetworkClientAddr;
 
 void retro_get_system_info(struct retro_system_info *info)
 {
-   info->library_name = "Gambatte";
+   info->library_name = "Gambatte Link";
 #ifndef GIT_VERSION
 #define GIT_VERSION ""
 #endif
